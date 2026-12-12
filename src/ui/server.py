@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from threading import Lock
 
+from pipeline import PipelineRun, catalog, validate_plan
 from session import Session
 
 
@@ -17,7 +18,10 @@ FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/pipeline.js": ("pipeline.js", "text/javascript; charset=utf-8"),
+    "/pipeline-replay.js": ("pipeline-replay.js", "text/javascript; charset=utf-8"),
 }
+PIPELINE_ROUTES = {"/api/pipeline", "/api/pipeline/steps", "/api/pipeline/stop"}
 
 
 class DemoServer(ThreadingHTTPServer):
@@ -25,6 +29,7 @@ class DemoServer(ThreadingHTTPServer):
         self.lock = Lock()
         self.session_args = (executable, artifacts, timeout)
         self.session = Session(*self.session_args)
+        self.pipeline = None
         super().__init__(address, DemoHandler)
 
 
@@ -64,6 +69,9 @@ class DemoHandler(BaseHTTPRequestHandler):
             with self.server.lock:
                 snapshot = self.server.session.snapshot()
                 self._json(HTTPStatus.OK, {"session": snapshot})
+        elif self.path == "/api/pipeline":
+            with self.server.lock:
+                self._json(HTTPStatus.OK, {"catalog": catalog(), "run": self._pipeline_snapshot()})
         elif self.path in FILES:
             name, content_type = FILES[self.path]
             self._send(HTTPStatus.OK, (STATIC / name).read_bytes(), content_type)
@@ -87,7 +95,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._local_request():
             return
-        if self.path not in {"/api/session", "/api/session/actions"}:
+        if self.path not in {"/api/session", "/api/session/actions"} | PIPELINE_ROUTES:
             self._json(HTTPStatus.NOT_FOUND, {"error": "接口不存在"})
             return
         try:
@@ -99,6 +107,9 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.CONFLICT, {"error": "有操作正在执行，请等待当前步骤结束"})
             return
         try:
+            if self.path in PIPELINE_ROUTES:
+                self._pipeline_post(data)
+                return
             session = self.server.session
             if data.get("sessionId") != session.id:
                 self._json(HTTPStatus.CONFLICT, {"error": "会话已更新，请刷新后再操作", "session": session.snapshot()})
@@ -115,9 +126,36 @@ class DemoHandler(BaseHTTPRequestHandler):
                 result = session.act(action, params)
             self._json(HTTPStatus.OK, {"result": result, "session": session.snapshot()})
         except ValueError as error:
-            self._json(HTTPStatus.BAD_REQUEST, {"error": str(error), "session": self.server.session.snapshot()})
+            current = ({"run": self._pipeline_snapshot()} if self.path in PIPELINE_ROUTES else
+                       {"session": self.server.session.snapshot()})
+            self._json(HTTPStatus.BAD_REQUEST, {"error": str(error), **current})
         finally:
             self.server.lock.release()
+
+    def _pipeline_snapshot(self):
+        pipeline = self.server.pipeline
+        return pipeline.snapshot() if pipeline else None
+
+    def _pipeline_post(self, data):
+        pipeline = self.server.pipeline
+        if data.get("runId") != (pipeline.session.id if pipeline else None):
+            self._json(HTTPStatus.CONFLICT, {"error": "运行已更新，请刷新流水线", "run": self._pipeline_snapshot()})
+            return
+        if self.path == "/api/pipeline":
+            if pipeline and pipeline.status in {"PENDING", "RUNNING"}:
+                raise ValueError("请先结束当前运行")
+            title, steps = validate_plan(data.get("title"), data.get("steps"))
+            self.server.pipeline = PipelineRun(self.server.session_args, title, steps)
+        elif not pipeline:
+            raise ValueError("请先创建运行")
+        elif self.path == "/api/pipeline/stop":
+            pipeline.stop()
+        else:
+            index = data.get("index")
+            if type(index) is not int:
+                raise ValueError("无效的步骤序号")
+            pipeline.execute_next(index)
+        self._json(HTTPStatus.OK, {"run": self._pipeline_snapshot()})
 
 
 def main():
@@ -148,6 +186,8 @@ def main():
         finally:
             with server.lock:
                 server.session.close()
+                if server.pipeline:
+                    server.pipeline.stop()
 
 
 if __name__ == "__main__":

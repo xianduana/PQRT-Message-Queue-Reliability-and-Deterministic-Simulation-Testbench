@@ -6,6 +6,8 @@
   <title>PQRT · 持久化队列演示台</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/pipeline-replay.js" defer></script>
+  <script src="/pipeline.js" defer></script>
 </head>
 <body>
   <header class="top">
@@ -15,6 +17,11 @@
     </div>
   </header>
   <main class="shell">
+    <nav class="workbench-nav" aria-label="测试台模式">
+      <button type="button" id="open-manual" class="mode-button" aria-pressed="true" aria-controls="manual-panel">手动演示</button>
+      <button type="button" id="open-pipeline" class="mode-button" aria-pressed="false" aria-controls="pipeline-panel">流水线测试</button>
+    </nav>
+    <div id="manual-panel">
     <section class="intro">
       <div>
         <div class="eyebrow">本地交互演示</div>
@@ -145,6 +152,78 @@
               <ul class="checks" id="checks" aria-label="期望与实际结果"></ul>
               <p class="empty" id="checks-empty">预设场景会在这里对比期望与实际结果。</p>
             </section>
+          </div>
+        </section>
+      </div>
+    </div>
+    </div>
+    <div id="pipeline-panel" hidden>
+      <div class="pipeline-intro">
+        <div><h1>流水线测试</h1><p>组合队列操作与断言，点击节点查看执行证据和任务变化。</p></div>
+        <button type="button" id="pipe-refresh" class="button small">刷新运行</button>
+      </div>
+      <p id="pipe-message" class="notice" role="status" hidden></p>
+      <section class="card pipe-card" aria-labelledby="pipe-title">
+        <div class="card-heading pipe-heading">
+          <div class="pipe-title-group"><h2 id="pipe-title">测试路线</h2><span id="pipe-run-tag" class="pill">草稿</span></div>
+          <div class="pipe-actions">
+            <button type="button" class="button small" id="pipe-edit" hidden>编辑草稿</button>
+            <button type="button" class="button small" id="pipe-history" hidden>查看最近运行</button>
+            <button type="button" class="button small" id="pipe-stop" hidden>结束运行</button>
+            <button type="button" class="button small" id="pipe-next" disabled>单步执行</button>
+            <button type="button" class="button primary small" id="pipe-run" disabled>运行整条路线</button>
+          </div>
+        </div>
+        <div id="pipe-config" class="pipe-config">
+          <label>预设用例<select id="pipe-preset" disabled><option value="">选择九条用例之一</option></select></label>
+          <button type="button" id="pipe-load" class="button" disabled>载入预设</button>
+          <label>路线名称<input id="pipe-name" maxlength="50" autocomplete="off" disabled></label>
+          <button type="button" id="pipe-blank" class="button" disabled>新建空白路线</button>
+        </div>
+        <div class="pipe-canvas" aria-label="测试路线流程图" tabindex="0">
+          <ol id="pipe-flow" class="pipe-flow"></ol>
+        </div>
+        <div class="pipe-footer">
+          <span id="pipe-progress" class="minor" aria-live="polite"></span>
+          <button type="button" id="pipe-follow" class="text-button" hidden>查看最新一步</button>
+        </div>
+      </section>
+      <div class="pipe-content">
+        <section class="card pipe-inspector" aria-labelledby="pipe-node-title">
+          <div class="card-heading"><h2 id="pipe-node-title">步骤配置</h2></div>
+          <div class="pipe-inner">
+            <div id="pipe-node-actions" class="pipe-actions" hidden>
+              <button type="button" id="pipe-add" class="button small">在后方插入</button>
+              <button type="button" id="pipe-up" class="button small">前移</button>
+              <button type="button" id="pipe-down" class="button small">后移</button>
+              <button type="button" id="pipe-delete" class="button small">删除</button>
+            </div>
+            <div class="pipe-fields" id="pipe-fields"></div>
+          </div>
+        </section>
+        <section class="card pipe-board-card" aria-labelledby="pipe-board-title">
+          <div class="card-heading"><h2 id="pipe-board-title">任务流转画布</h2><span id="pipe-board-meta" class="minor"></span></div>
+          <div class="pipe-inner">
+            <div id="pipe-player" class="pipe-player" hidden>
+              <div class="pipe-actions" aria-label="回放控制">
+                <button type="button" id="pipe-replay-step" class="button small">回放本步</button>
+                <button type="button" id="pipe-replay-all" class="button small">回放整条路线</button>
+                <button type="button" id="pipe-replay-toggle" class="button small">播放</button>
+                <label class="pipe-speed">速度<select id="pipe-speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+              </div>
+              <div class="pipe-scrub">
+                <button type="button" id="pipe-back-frame" class="button small">上一帧</button>
+                <input type="range" id="pipe-scrubber" min="1" max="1" value="1" aria-label="回放位置">
+                <button type="button" id="pipe-next-frame" class="button small">下一帧</button>
+              </div>
+              <div class="pipe-frame" aria-live="polite" aria-atomic="true">
+                <div><strong id="pipe-frame-title"></strong><span id="pipe-frame-count" class="minor"></span></div>
+                <p id="pipe-frame-detail"></p>
+              </div>
+            </div>
+            <p id="pipe-board-empty" class="current-step">执行路线后，可播放节点内部的任务变化。</p>
+            <div id="pipe-board" class="pipe-board" hidden></div>
+            <div id="pipe-task" class="pipe-task" hidden></div>
           </div>
         </section>
       </div>

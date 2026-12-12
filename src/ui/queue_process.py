@@ -101,10 +101,10 @@ def parse_response(raw, operation):
 class QueueProcess:
     """一次只接收一条指令。结束时先读完管道，再确认是否收到响应。"""
 
-    def __init__(self, executable: Path, log: Path, hook: str | None, timeout: float):
+    def __init__(self, executable: Path, log: Path, hook: str | None, timeout: float, crash_on="SUBMIT"):
         args = [str(executable), "queue", "--log", str(log)]
         if hook:
-            args.extend(["--crash-at", hook, "--crash-on", "SUBMIT"])
+            args.extend(["--crash-at", hook, "--crash-on", crash_on])
         try:
             self.process = subprocess.Popen(
                 args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

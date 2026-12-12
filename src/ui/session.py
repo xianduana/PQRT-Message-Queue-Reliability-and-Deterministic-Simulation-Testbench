@@ -82,7 +82,7 @@ class Session:
 
     def _record_exit(self, code, detail):
         if self.exit_code != code or self.process_state != "exited":
-            self._event("exit", f"队列进程退出 · {code}", detail)
+            self._event("exit", f"队列进程退出 · {code}", detail)["exitCode"] = code
         self.process_state = "exited"
         self.exit_code = code
         self._invalidate_observations()
@@ -163,16 +163,16 @@ class Session:
         self._refresh_other_tasks()
         return focus
 
-    def _start(self, *, arm_fault=False):
+    def _start(self, *, hook=None, crash_on="SUBMIT"):
         self.process_state = "starting"
         self.exit_code = None
         self.clock = None
         self._invalidate_observations()
-        hook = self.window if arm_fault and self.window != "after_response" else None
-        self._event("process", "启动队列", f"故障窗口 {FAULTS[self.window]}" if arm_fault else "正常启动")
+        detail = f"{crash_on} · {FAULTS[hook]}" if hook else "正常启动"
+        self._event("process", "启动队列", detail)
         try:
             self.log.parent.mkdir(parents=True, exist_ok=True)
-            self.process = QueueProcess(self.executable, self.log, hook, self.timeout)
+            self.process = QueueProcess(self.executable, self.log, hook, self.timeout, crash_on)
         except (OSError, QueueError) as error:
             self.process_state = "exited"
             self._event("error", "启动失败", str(error))
@@ -388,13 +388,13 @@ class Session:
         if action not in self.allowed():
             raise ValueError("当前步骤不可执行，请查看已启用的操作")
         if action == "start":
-            result = self._start(arm_fault=self.scenario == "fault")
+            result = self._start(hook=self.window if self.window != "after_response" else None)
         elif action == "refresh_board":
             result = self._refresh_board()
         elif action in {"restart", "recover", "recover_unarmed"}:
             if action == "recover_unarmed":
                 self.close()
-                result = self._start(arm_fault=True)
+                result = self._start(hook=self.window if self.window != "after_response" else None)
             else:
                 result = self._recover()
         elif action == "terminate":
