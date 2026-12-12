@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PQRT · 持久化队列演示台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>PQRT</strong><span>持久化队列可靠性测试台</span></div>
+      <div class="top-actions"><span class="connection" id="connection" role="status">正在连接</span><button type="button" id="refresh" class="button small">刷新会话</button></div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <div class="eyebrow">本地交互演示</div>
+        <h1>队列演示台</h1>
+        <p>在画板上查看本次会话的任务，点击卡片检查租约、状态和执行轨迹。</p>
+      </div>
+      <dl class="metrics">
+        <div><dt>队列进程</dt><dd><span id="process-tag" class="pill">未启动</span><small id="exit-code"></small></dd></div>
+        <div><dt>逻辑时间</dt><dd class="mono" id="clock">—</dd></div>
+        <div><dt>演示判定</dt><dd><span id="verdict" class="pill">待判定</span></dd></div>
+      </dl>
+    </section>
+
+    <div class="notice" id="notice" role="status" hidden></div>
+    <div class="workspace">
+      <aside class="card controls" aria-label="操作面板">
+        <div class="card-heading"><h2>操作面板</h2><span class="minor" id="scenario-label">自由操作</span></div>
+        <section class="control-section">
+          <h3>演示场景</h3>
+          <div class="form-grid">
+            <label class="wide">场景<select id="scenario"><option value="free">自由操作</option><option value="lease">租约到期与旧代次拒绝</option><option value="fault">提交故障与重启恢复</option></select></label>
+            <label class="wide" id="fault-option" hidden>故障窗口<select id="window">
+              <option value="after_sync_before_response">同步后、响应前</option><option value="before_append">写入前</option><option value="mid_append">写到一半</option><option value="after_append_before_sync">写完但未同步</option><option value="after_response">收到成功响应后</option>
+            </select></label>
+          </div>
+          <div class="buttons"><button type="button" id="new-session" class="button">新建演示</button><button type="button" data-action="start" class="button primary">启动队列</button></div>
+        </section>
+        <section class="control-section">
+          <h3>队列操作</h3>
+          <div class="form-grid">
+            <label class="wide">任务 ID<input id="task-id" type="text" autocomplete="off"></label>
+            <label class="wide">任务内容<textarea id="payload" rows="2" spellcheck="false"></textarea></label>
+          </div>
+          <div class="buttons"><button type="button" data-action="submit" class="button primary">提交任务</button><button type="button" data-action="query" class="button">查询任务</button></div>
+          <div class="form-grid spaced">
+            <label>工作者 ID<input id="worker" type="text" autocomplete="off"></label>
+            <label>租期<input id="duration" type="text" inputmode="numeric"></label>
+          </div>
+          <div class="buttons"><button type="button" data-action="claim" class="button">领取任务</button></div>
+          <div class="form-grid spaced">
+            <label>逻辑时间增量<input id="delta" type="text" inputmode="numeric"></label>
+            <div class="inline-button"><button type="button" data-action="advance" class="button">推进时间</button></div>
+          </div>
+          <div class="buttons"><button type="button" data-action="advance_deadline" class="button">推进到截止时间</button></div>
+          <div class="form-grid spaced">
+            <label>使用代次<input id="generation" type="text" inputmode="numeric" list="known-leases"><datalist id="known-leases"></datalist></label>
+            <label>完成结果<input id="result" type="text"></label>
+          </div>
+          <div class="buttons">
+            <button type="button" data-action="complete" class="button">提交完成</button>
+            <button type="button" id="old-token" class="button" hidden>用旧代次完成</button>
+          </div>
+        </section>
+        <section class="control-section">
+          <h3>进程与恢复</h3>
+          <div class="buttons">
+            <button type="button" data-action="restart" class="button">正常重启并查询</button>
+            <button type="button" data-action="terminate" class="button danger" hidden>终止队列</button>
+            <button type="button" data-action="recover_unarmed" class="button" hidden>重新启动故障场景</button>
+            <button type="button" data-action="recover" class="button primary" hidden>故障后重启并查询</button>
+            <button type="button" data-action="retry" class="button" hidden>使用原参数重试</button>
+          </div>
+        </section>
+      </aside>
+
+      <div class="observation">
+        <section class="card state-card" aria-labelledby="state-title">
+          <div class="card-heading">
+            <h2 id="state-title">任务画板</h2>
+            <div class="board-actions"><span id="board-total" class="minor" aria-live="polite">0 个任务</span><button type="button" data-action="refresh_board" class="button small">刷新画板</button></div>
+          </div>
+          <div class="state-body">
+            <p class="current-step" id="current-step">启动队列后，可以提交任务并观察状态变化。</p>
+            <div id="board" class="task-board" aria-label="本次会话任务画板">
+              <section data-lane="READY" class="board-lane">
+                <h3><span>待领取 <small>Ready</small></span><span id="count-ready" class="lane-count">0</span></h3>
+                <ul id="cards-ready" aria-label="待领取任务"></ul><p id="empty-ready" class="lane-empty">暂无任务</p>
+              </section>
+              <section data-lane="LEASED" class="board-lane">
+                <h3><span>已领取 <small>Leased</small></span><span id="count-leased" class="lane-count">0</span></h3>
+                <ul id="cards-leased" aria-label="已领取任务"></ul><p id="empty-leased" class="lane-empty">暂无任务</p>
+              </section>
+              <section data-lane="DONE" class="board-lane">
+                <h3><span>已完成 <small>Done</small></span><span id="count-done" class="lane-count">0</span></h3>
+                <ul id="cards-done" aria-label="已完成任务"></ul><p id="empty-done" class="lane-empty">暂无任务</p>
+              </section>
+              <section data-lane="PENDING" id="lane-pending" class="board-lane" hidden>
+                <h3><span>等待查询</span><span id="count-pending" class="lane-count">0</span></h3>
+                <ul id="cards-pending" aria-label="等待查询的任务"></ul>
+              </section>
+            </div>
+            <p class="board-note">卡片按首次观测顺序排列，领取结果由队列决定。</p>
+            <section class="task-detail" aria-label="选中任务详情">
+              <div class="detail-heading"><h3>任务详情</h3><span id="observation-tag" class="pill">待查询</span></div>
+            <ol class="state-flow" aria-label="任务状态转换">
+              <li data-state="NOT_FOUND"><span class="node-dot"></span><div><strong>不存在</strong><small>Not found</small></div></li>
+              <li data-state="READY"><span class="node-dot"></span><div><strong>待领取</strong><small>Ready</small></div></li>
+              <li data-state="LEASED"><span class="node-dot"></span><div><strong>已领取</strong><small>Leased</small></div></li>
+              <li data-state="DONE"><span class="node-dot"></span><div><strong>已完成</strong><small>Done</small></div></li>
+            </ol>
+            <p class="return-flow">↶ 租约到期或重启后，未完成任务回到 Ready</p>
+            <dl class="task-facts">
+              <div><dt>任务 ID</dt><dd id="fact-task">—</dd></div><div><dt>租约代次</dt><dd id="fact-generation">—</dd></div>
+              <div><dt>持有者</dt><dd id="fact-owner">—</dd></div><div><dt>截止时间</dt><dd id="fact-deadline">—</dd></div>
+              <div><dt>任务内容</dt><dd id="fact-payload">—</dd></div><div><dt>完成结果</dt><dd id="fact-result">—</dd></div>
+            </dl>
+            </section>
+          </div>
+        </section>
+
+        <section class="card evidence" aria-labelledby="evidence-title">
+          <div class="card-heading"><h2 id="evidence-title">执行证据</h2><span class="minor" id="trace-count">0 条事件</span></div>
+          <div class="last-response">
+            <div class="last-heading"><h3>最近操作</h3><span class="pill" id="response-code">待执行</span></div>
+            <pre id="response-detail">启动队列后，响应原文和进程事件会记录在下方。</pre>
+          </div>
+          <div class="evidence-body">
+            <section>
+              <div class="list-heading">
+                <h3>执行轨迹</h3>
+                <div class="trace-actions"><label class="trace-filter"><input type="checkbox" id="trace-task-only">只看当前任务</label><button type="button" id="latest" class="text-button">跳到最新</button></div>
+              </div>
+              <ol class="trace" id="trace" tabindex="0" aria-label="有序执行轨迹"></ol>
+              <p class="empty" id="trace-empty">等待第一条操作。</p>
+            </section>
+            <section>
+              <div class="list-heading"><h3>场景检查</h3></div>
+              <ul class="checks" id="checks" aria-label="期望与实际结果"></ul>
+              <p class="empty" id="checks-empty">预设场景会在这里对比期望与实际结果。</p>
+            </section>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

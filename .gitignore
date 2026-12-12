@@ -1,4 +1,5 @@
 /build/
 /artifacts/
 /docs/reports/*
+__pycache__/
 *.log

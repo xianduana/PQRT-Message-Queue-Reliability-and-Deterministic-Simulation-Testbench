@@ -11,6 +11,10 @@
 
 首轮实现和验证正在进行。v1.0.4 已通过 MSVC Release 编译，当前已实现的 9 个确定性场景全部通过；规格仍有未覆盖验收项，不能据此宣称 MVP 全部完成。详见 [`MVP 需求规格`](docs/MVP-spec.md) 第 7.1 节。场景报告保存在本地 `docs/reports/` 目录，不纳入 Git。
 
+v1.0.5 增加 [交互演示台](#交互演示台)。界面调用真实队列，可逐步查看任务状态和故障恢复证据。
+
+v1.0.6 增加多任务画板，按状态展示同一会话里的任务，点击卡片可查看详情及相关轨迹。
+
 ## 目标
 
 - 被测对象足够小：提交任务、领取带租约的任务、提交完成结果。
@@ -52,6 +56,48 @@ build\Release\pqrt.exe run --artifacts artifacts\local-run
 
 该命令会实际启动子进程并执行可靠性场景；每次运行会写入 `report.json` 与 `replay.txt`。如需保留报告供本地检查，可放在 `docs/reports/`；该目录已加入 Git 忽略规则。
 
+## 交互演示台
+
+### 启动
+
+先按上面的[构建步骤](#构建)生成 `build/Release/pqrt.exe`。在仓库根目录打开 PowerShell，启动后端并保留这个窗口。
+
+```powershell
+python src/ui/server.py
+```
+
+后端启动后，在另一个 PowerShell 窗口运行下面的命令打开前端，或直接访问 [本地演示台](http://127.0.0.1:8765/)。
+
+```powershell
+Start-Process 'http://127.0.0.1:8765/'
+```
+
+静态前端由 Python 后端一并提供。进页面后，点「启动队列」，后端会启动 `pqrt.exe` 子进程。默认会话是自由操作。要切换预设场景，先选场景，再点「新建演示」和「启动队列」。
+
+如果默认端口已被其他程序使用，可以在后端启动命令后加 `--port 8876`，浏览器对应打开 `http://127.0.0.1:8876/`。如需使用其他位置的队列程序，可加 `--pqrt "D:\path\pqrt.exe"`。
+
+### 关闭
+
+| 要关闭的部分 | 操作 |
+| --- | --- |
+| 前端页面 | 在浏览器当前标签页按 `Ctrl+W`。后端和当前队列会话仍在运行，重新打开地址可继续查看。 |
+| Python 后端和队列子进程 | 回到执行 `python src/ui/server.py` 的 PowerShell 窗口按 `Ctrl+C`，让服务回收自己启动的队列子进程。终端回到提示符后即已退出。 |
+
+如果找不到原来的终端，页面仍可访问时先点一次「新建演示」，让后端回收旧队列。然后在 PowerShell 里按监听端口确认后端进程，再结束它。若用了其他端口，请替换第一行的值。
+
+```powershell
+$pqrtPort = 8765
+$pqrtListener = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $pqrtPort -State Listen -ErrorAction SilentlyContinue
+if ($pqrtListener) {
+    $pqrtBridge = Get-CimInstance Win32_Process -Filter "ProcessId = $($pqrtListener.OwningProcess)"
+    if ($pqrtBridge.CommandLine -match 'src[\\/]ui[\\/]server\.py') {
+        Stop-Process -Id $pqrtBridge.ProcessId -Confirm
+    }
+}
+```
+
+会话日志保存在本地 `artifacts/ui/`。第一次使用建议从 [操作教程与手动测试用例](docs/UI-guide.md) 开始，页面功能与验收范围见 [UI 需求设计](docs/UI-spec.md)。
+
 ## 目录
 
 - `docs/`：规格、故障模型、设计决策与实验报告
@@ -61,3 +107,4 @@ build\Release\pqrt.exe run --artifacts artifacts\local-run
 - `src/queue/`：任务状态机与队列服务
 - `src/storage/`：持久化日志帧、追加同步和恢复读取
 - `src/testbench/`：子进程控制、确定性场景和报告生成
+- `src/ui/`：本地 Python 桥接、演示会话和浏览器前端
