@@ -9,7 +9,7 @@
 
 ## 当前阶段
 
-首轮实现正在进行。当前已实现队列进程、追加日志恢复和进程级场景编排器；尚未运行场景，也没有可靠性实测结论。规格见 `docs/MVP-spec.md`，本轮实现决策见 `docs/decisions/0001-implementation-baseline.md`。
+首轮实现和验证正在进行。v1.0.4 已通过 MSVC Release 编译，当前已实现的 9 个确定性场景全部通过；规格仍有未覆盖验收项，不能据此宣称 MVP 全部完成。详见 [`MVP 需求规格`](docs/MVP-spec.md) 第 7.1 节。场景报告保存在本地 `docs/reports/` 目录，不纳入 Git。
 
 ## 目标
 
@@ -50,7 +50,7 @@ cmake --build build --config Release
 build\Release\pqrt.exe run --artifacts artifacts\local-run
 ```
 
-该命令会实际启动子进程并执行可靠性场景；每次运行会写入 `report.json` 与 `replay.txt`。目前尚未执行该场景命令。
+该命令会实际启动子进程并执行可靠性场景；每次运行会写入 `report.json` 与 `replay.txt`。如需保留报告供本地检查，可放在 `docs/reports/`；该目录已加入 Git 忽略规则。
 
 ## 目录
 

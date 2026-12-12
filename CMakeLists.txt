@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PQRT VERSION 1.0.3 LANGUAGES CXX)
+project(PQRT VERSION 1.0.4 LANGUAGES CXX)
 
 add_executable(pqrt
   src/main.cpp

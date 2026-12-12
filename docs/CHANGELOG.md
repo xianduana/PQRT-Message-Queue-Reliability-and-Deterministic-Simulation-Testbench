@@ -10,6 +10,17 @@
 
 ## 更新列表
 
+### v1.0.4
+
+#### Changed
+
+- 场景前缀断言现在保留完整实际响应到轨迹中，避免恢复查询结果被截断；报告证据更完整。[`runner.cpp`](../src/testbench/runner.cpp)
+- 根据本次运行更新 MVP 规格、README 和场景报告链接，并记录尚未覆盖的验收项。[`MVP-spec.md`](MVP-spec.md)、[`README.md`](../README.md)
+
+#### Verified
+
+- MSVC Release 编译通过；场景编排器 9 个场景通过、0 个失败。机器报告和轨迹保存在本地 `docs/reports/run-v1.0.4/`，按项目约定不纳入 Git。
+
 ### v1.0.3
 
 #### Changed
@@ -24,7 +35,7 @@
 
 #### Verified
 
-- 使用本机 MSVC/CMake 完成 Release 编译；场景运行器未执行。
+- 使用本机 MSVC/CMake 完成 Release 编译；随后运行场景编排器得到 9 个场景通过、0 个失败。运行产物只保存在本地，不纳入 Git；完整场景摘要与边界见当前 [`MVP 需求规格`](MVP-spec.md) 第 7.1 节。
 
 ### v1.0.2
 

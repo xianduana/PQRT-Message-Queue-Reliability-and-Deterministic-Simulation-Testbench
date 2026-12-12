@@ -195,6 +195,15 @@ struct RunCase {
         trace.push_back(label + " => " + actual);
         if (actual != expected) { verdict = "FAIL"; failures.push_back(label + ": expected " + expected + ", got " + actual); }
     }
+
+    // 输入：检查名称、完整实际响应和期望前缀；输出：无。轨迹保存完整响应，判定只要求响应以指定前缀开始。
+    void expect_prefix(std::string label, std::string actual, std::string expected_prefix) {
+        trace.push_back(label + " => " + actual);
+        if (actual.rfind(expected_prefix, 0) != 0) {
+            verdict = "FAIL";
+            failures.push_back(label + ": expected prefix " + expected_prefix + ", got " + actual);
+        }
+    }
 };
 
 // 输入：任意文本；输出：JSON 字符串内部可安全使用的转义文本（不含外围双引号）。转义引号、反斜线、控制字符。
@@ -275,7 +284,7 @@ std::vector<RunCase> run_scenarios(const fs::path& exe, const fs::path& artifact
             child.close_input(); (void)child.wait();
         }
         ChildProcess child(exe, log);
-        c.expect("state after restart", ask(child, request("QUERY", {b64_encode("task-c")})).substr(0, 12), "FOUND\tREADY\t");
+        c.expect_prefix("state after restart", ask(child, request("QUERY", {b64_encode("task-c")})), "FOUND\tREADY\t");
         const auto claim = ask(child, request("CLAIM", {b64_encode("worker-b"), "10"})); c.trace.push_back("claim after restart => " + claim);
         c.expect("generation increments after restart", claim.find("\t2\t") != std::string::npos ? "generation=2" : "generation!=2", "generation=2");
         child.close_input(); (void)child.wait(); cases.push_back(std::move(c));
@@ -312,7 +321,7 @@ std::vector<RunCase> run_scenarios(const fs::path& exe, const fs::path& artifact
             c.expect("hook exit", std::to_string(child.wait()), "86");
         }
         ChildProcess recovered(exe, log);
-        c.expect("durable task recovered", ask(recovered, request("QUERY", {b64_encode("durable-task")})).substr(0, 12), "FOUND\tREADY\t");
+        c.expect_prefix("durable task recovered", ask(recovered, request("QUERY", {b64_encode("durable-task")})), "FOUND\tREADY\t");
         recovered.close_input(); (void)recovered.wait(); cases.push_back(std::move(c));
     }
 
@@ -322,7 +331,7 @@ std::vector<RunCase> run_scenarios(const fs::path& exe, const fs::path& artifact
             ChildProcess child(exe, log); prepare_task(child, c, "response-task"); (void)child.terminate();
         }
         ChildProcess recovered(exe, log);
-        c.expect("acknowledged task recovered", ask(recovered, request("QUERY", {b64_encode("response-task")})).substr(0, 12), "FOUND\tREADY\t");
+        c.expect_prefix("acknowledged task recovered", ask(recovered, request("QUERY", {b64_encode("response-task")})), "FOUND\tREADY\t");
         recovered.close_input(); (void)recovered.wait(); cases.push_back(std::move(c));
     }
 
@@ -338,7 +347,7 @@ std::vector<RunCase> run_scenarios(const fs::path& exe, const fs::path& artifact
             c.expect("hook exit", std::to_string(child.wait()), "86");
         }
         ChildProcess recovered(exe, log);
-        c.expect("completion recovered", ask(recovered, request("QUERY", {b64_encode("complete-task")})).substr(0, 10), "FOUND\tDONE");
+        c.expect_prefix("completion recovered", ask(recovered, request("QUERY", {b64_encode("complete-task")})), "FOUND\tDONE");
         recovered.close_input(); (void)recovered.wait(); cases.push_back(std::move(c));
     }
 
