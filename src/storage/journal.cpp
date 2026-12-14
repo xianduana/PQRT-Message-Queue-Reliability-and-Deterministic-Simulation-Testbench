@@ -90,7 +90,9 @@ void Journal::append(std::string_view event) {
     for (int i = 0; i < 4; ++i) frame.push_back(static_cast<char>((length >> (i * 8)) & 0xff));
     for (int i = 0; i < 4; ++i) frame.push_back(static_cast<char>((checksum >> (i * 8)) & 0xff));
     frame.append(event);
-    std::filesystem::create_directories(path_.parent_path().empty() ? std::filesystem::path(".") : path_.parent_path());
+    std::error_code directory_error;
+    if (path_.has_parent_path()) std::filesystem::create_directories(path_.parent_path(), directory_error);
+    if (directory_error) throw StorageUncertain("cannot create queue log directory");
     crash_if("before_append", event.front());
 
 #ifdef _WIN32

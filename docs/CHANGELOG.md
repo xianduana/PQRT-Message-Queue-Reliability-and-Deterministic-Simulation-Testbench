@@ -10,6 +10,32 @@
 
 ## 更新列表
 
+### v1.0.10
+
+#### Added
+
+- 新增 [命令行仿真](../README.md#命令行仿真) 与单 Broker 事件循环，支持同刻改选、单步、断点、虚拟时间推进、客户端超时、模拟崩溃及恢复。
+- 主规格第 2、3 节补充真实队列和仿真路径的开发架构图。
+
+#### Verified
+
+- MSVC Release 下 CTest 五组通过。[仿真契约测试](../tests/simulation_contract.py) 验证两个工作者交换交付顺序、每种顺序三次轨迹一致、同步前后恢复差异、迟到响应及非法调度拒绝。
+
+### v1.0.9
+
+#### Changed
+
+- 抽出 [QueueCore](../src/queue/core.cpp)，命令判定生成候选事件，实时提交和恢复共用事件应用规则。
+- [真实队列运行层](../src/queue/runtime.cpp) 通过时钟、串行调度、行传输和事件存储接口处理请求。日志目录创建失败时返回 OUTCOME_UNKNOWN 并停止服务。
+
+#### Added
+
+- 新增 [核心契约](../tests/core_contract.cpp)、[日志恢复](../tests/recovery_contract.py) 和 [流水线回归](../tests/pipeline_contract.py)，与原 CLI 场景统一由 CTest 调用。
+
+#### Verified
+
+- Windows MSVC Release 下 CTest 4/4 通过，含 CLI 9/9 和 UI 流水线后端 9/9。重构前生成的八份日志与新版本逐字节相同，副本连续恢复两次保持一致。写入前崩溃场景未创建日志文件。
+
 ### v1.0.8
 
 #### Added

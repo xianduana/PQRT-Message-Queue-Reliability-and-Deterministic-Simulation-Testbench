@@ -3,6 +3,7 @@
 #include "../common/errors.hpp"
 #include "../common/protocol.hpp"
 #include "../queue/server.hpp"
+#include "../sim/broker.hpp"
 #include "../testbench/runner.hpp"
 
 #include <iostream>
@@ -16,6 +17,7 @@ namespace {
 void print_usage() {
     std::cerr << "Usage:\n  pqrt queue --log <path> [--crash-at <stage>] [--crash-on SUBMIT|CLAIM|COMPLETE]\n"
                  "  pqrt run [--artifacts <directory>]\n"
+                 "  pqrt simulate\n"
                  "  pqrt encode <text>\n"
                  "Commands are tab-separated: SUBMIT <id-b64> <payload-b64>; CLAIM <worker-b64> <duration>;\n"
                  "COMPLETE <id-b64> <generation> <result-b64>; ADVANCE <delta>; QUERY <id-b64>.\n";
@@ -25,6 +27,7 @@ void print_usage() {
 
 // 输入：当前可执行文件路径和不含程序名的 UTF-8 参数；输出：子命令退出码。校验选项后委派给服务、测试台或编码器。
 int run_cli(const std::filesystem::path& executable, const std::vector<std::string>& args) {
+    if (args.size() == 1 && args[0] == "simulate") return sim::run_simulation();
     if (!args.empty() && args[0] == "queue") {
         std::filesystem::path log;
         std::string crash_at, crash_on;

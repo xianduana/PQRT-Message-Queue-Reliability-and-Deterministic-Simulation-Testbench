@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="940" viewBox="0 0 1500 940" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" fill="#182f47">
+<title>PQRT · SIM-02 响应丢失工作台设计稿</title>
+<desc>虚拟时刻 2，任务 A 已同步，响应在传输层被丢弃，客户端等待至时刻 5。下一事件是时刻 3 的 Broker 崩溃。</desc>
+<defs>
+<marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0L8 4L0 8" fill="#6484ac"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1500" height="940" rx="0" fill="#eff4f9" stroke="none"/>
+<rect x="0" y="0" width="1500" height="66" rx="0" fill="#14283f" stroke="none"/>
+<rect x="30" y="16" width="34" height="34" rx="8" fill="#80caff" stroke="none"/>
+<path d="M38 26h19M38 33h14M38 40h9" stroke="#14283f" stroke-width="3" fill="none" />
+<text x="77" y="42" font-size="24" font-weight="700" fill="white" text-anchor="start">PQRT</text>
+<text x="184" y="40" font-size="17" font-weight="400" fill="#a9bdd2" text-anchor="start">手动演示</text>
+<text x="302" y="40" font-size="17" font-weight="400" fill="#a9bdd2" text-anchor="start">流水线测试</text>
+<text x="441" y="40" font-size="17" font-weight="600" fill="white" text-anchor="start">仿真工作台</text>
+<path d="M434 64h102" stroke="#76c1ff" stroke-width="4" fill="none" />
+<circle cx="1326" cy="33" r="5" fill="#5ed3af"/>
+<text x="1342" y="39" font-size="16" font-weight="400" fill="#dceafa" text-anchor="start">本地桥接已连接</text>
+<text x="32" y="119" font-size="30" font-weight="700" fill="#14283f" text-anchor="start">SIM-02   响应丢失</text>
+<rect x="319" y="88" width="98" height="36" rx="7" fill="#ffedc3" stroke="none"/>
+<text x="368" y="112" font-size="16" font-weight="600" fill="#92550e" text-anchor="middle">已暂停</text>
+<text x="448" y="114" font-size="18" font-weight="400" fill="#5b7089" text-anchor="start">确定性仿真     /     Broker #1</text>
+<text x="1055" y="113" font-size="18" font-weight="600" fill="#14283f" text-anchor="start">全局时间   t = 2</text>
+<text x="1260" y="113" font-size="18" font-weight="600" fill="#14283f" text-anchor="start">租约时间   t = 2</text>
+<rect x="32" y="147" width="130" height="38" rx="7" fill="#155bc1" stroke="none"/>
+<text x="97" y="172" font-size="16" font-weight="600" fill="white" text-anchor="middle">▶   继续运行</text>
+<rect x="173" y="147" width="112" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="229" y="172" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">下一事件</text>
+<rect x="296" y="147" width="129" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="360.5" y="172" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">运行到断点</text>
+<rect x="436" y="147" width="112" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="492" y="172" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">推进至…</text>
+<rect x="559" y="147" width="86" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="602" y="172" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">结束</text>
+<rect x="1330" y="147" width="138" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="1399" y="172" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">导出复现包</text>
+<rect x="32" y="208" width="249" height="419" rx="12" fill="white" stroke="#d6e1ed"/>
+<text x="52" y="244" font-size="19" font-weight="700" fill="#14283f" text-anchor="start">路线与断点</text>
+<path d="M32 262h249" stroke="#dce5ee" stroke-width="1" fill="none" />
+<rect x="297" y="208" width="832" height="419" rx="12" fill="white" stroke="#d6e1ed"/>
+<text x="317" y="244" font-size="19" font-weight="700" fill="#14283f" text-anchor="start">事件时间线</text>
+<path d="M297 262h832" stroke="#dce5ee" stroke-width="1" fill="none" />
+<rect x="1145" y="208" width="323" height="419" rx="12" fill="white" stroke="#d6e1ed"/>
+<text x="1165" y="244" font-size="19" font-weight="700" fill="#14283f" text-anchor="start">事件详情</text>
+<path d="M1145 262h323" stroke="#dce5ee" stroke-width="1" fill="none" />
+<rect x="32" y="643" width="249" height="180" rx="12" fill="white" stroke="#d6e1ed"/>
+<text x="52" y="679" font-size="19" font-weight="700" fill="#14283f" text-anchor="start">调度队列</text>
+<path d="M32 697h249" stroke="#dce5ee" stroke-width="1" fill="none" />
+<rect x="297" y="643" width="1171" height="180" rx="12" fill="white" stroke="#d6e1ed"/>
+<text x="317" y="679" font-size="19" font-weight="700" fill="#14283f" text-anchor="start">任务画布</text>
+<path d="M297 697h1171" stroke="#dce5ee" stroke-width="1" fill="none" />
+<path d="M64 306V552" stroke="#d6e1ed" stroke-width="2" fill="none" />
+<circle cx="64" cy="303" r="11" fill="#087a60"/>
+<text x="64" y="308" font-size="14" font-weight="600" fill="white" text-anchor="middle">✓</text>
+<text x="88" y="309" font-size="16" font-weight="550" fill="#14283f" text-anchor="start">提交任务 A</text>
+<text x="254" y="308" font-size="14" font-weight="400" fill="#5b7089" text-anchor="end">t=0</text>
+<rect x="43" y="335" width="226" height="42" rx="7" fill="#fff0ee" stroke="none"/>
+<circle cx="64" cy="356" r="11" fill="#087a60"/>
+<text x="64" y="361" font-size="14" font-weight="600" fill="white" text-anchor="middle">✓</text>
+<text x="88" y="362" font-size="16" font-weight="550" fill="#bb3733" text-anchor="start">丢弃成功响应</text>
+<text x="254" y="361" font-size="14" font-weight="400" fill="#5b7089" text-anchor="end">t=2</text>
+<circle cx="64" cy="409" r="11" fill="#155bc1"/>
+<text x="64" y="414" font-size="14" font-weight="600" fill="white" text-anchor="middle">3</text>
+<text x="88" y="415" font-size="16" font-weight="550" fill="#155bc1" text-anchor="start">Broker 崩溃</text>
+<text x="254" y="414" font-size="14" font-weight="400" fill="#5b7089" text-anchor="end">t=3</text>
+<circle cx="64" cy="462" r="11" fill="#e8eef6"/>
+<text x="64" y="467" font-size="14" font-weight="600" fill="#5b7089" text-anchor="middle">4</text>
+<text x="88" y="468" font-size="16" font-weight="550" fill="#14283f" text-anchor="start">使用日志重启</text>
+<text x="254" y="467" font-size="14" font-weight="400" fill="#5b7089" text-anchor="end">t=4</text>
+<circle cx="64" cy="515" r="11" fill="#e8eef6"/>
+<text x="64" y="520" font-size="14" font-weight="600" fill="#5b7089" text-anchor="middle">5</text>
+<text x="88" y="521" font-size="16" font-weight="550" fill="#14283f" text-anchor="start">客户端超时</text>
+<text x="254" y="520" font-size="14" font-weight="400" fill="#5b7089" text-anchor="end">t=5</text>
+<circle cx="64" cy="568" r="11" fill="#e8eef6"/>
+<text x="64" y="573" font-size="14" font-weight="600" fill="#5b7089" text-anchor="middle">6</text>
+<text x="88" y="574" font-size="16" font-weight="550" fill="#14283f" text-anchor="start">重试提交 A</text>
+<text x="254" y="573" font-size="14" font-weight="400" fill="#5b7089" text-anchor="end">t=6</text>
+<circle cx="55" cy="606" r="5" fill="#bb3733"/>
+<text x="69" y="611" font-size="14" font-weight="400" fill="#5b7089" text-anchor="start">断点 · 丢弃响应后</text>
+<text x="1106" y="243" font-size="15" font-weight="400" fill="#5b7089" text-anchor="end">任务 A    /    尝试 1</text>
+<rect x="979" y="271" width="130" height="339" rx="6" fill="#fff6f3" stroke="none"/>
+<path d="M495 304V600" stroke="#d6e1ed" stroke-width="1.5" fill="none" stroke-dasharray="5 5"/>
+<text x="495" y="292" font-size="16" font-weight="600" fill="#5b7089" text-anchor="middle">t = 0</text>
+<path d="M751 304V600" stroke="#d6e1ed" stroke-width="1.5" fill="none" stroke-dasharray="5 5"/>
+<text x="751" y="292" font-size="16" font-weight="600" fill="#5b7089" text-anchor="middle">t = 1</text>
+<path d="M1051 304V600" stroke="#ec9e92" stroke-width="1.5" fill="none" stroke-dasharray="5 5"/>
+<text x="1051" y="292" font-size="16" font-weight="600" fill="#bb3733" text-anchor="middle">t = 2</text>
+<text x="317" y="346" font-size="16" font-weight="600" fill="#14283f" text-anchor="start">客户端</text>
+<path d="M410 340H1108" stroke="#dce6f0" stroke-width="1.5" fill="none" />
+<text x="317" y="420" font-size="16" font-weight="600" fill="#14283f" text-anchor="start">传输层</text>
+<path d="M410 414H1108" stroke="#dce6f0" stroke-width="1.5" fill="none" />
+<text x="317" y="494" font-size="16" font-weight="600" fill="#14283f" text-anchor="start">Broker</text>
+<path d="M410 488H1108" stroke="#dce6f0" stroke-width="1.5" fill="none" />
+<text x="317" y="568" font-size="16" font-weight="600" fill="#14283f" text-anchor="start">存储层</text>
+<path d="M410 562H1108" stroke="#dce6f0" stroke-width="1.5" fill="none" />
+<path d="M496 359V389" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M551 414H679" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M751 433V464" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M751 507V538" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M818 562H855V512" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M893 488H1049V439" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M559 340H1092" stroke="#c18a32" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="433" y="322" width="124" height="36" rx="7" fill="#e0eeff" stroke="none"/>
+<text x="495" y="346" font-size="16" font-weight="600" fill="#155bc1" text-anchor="middle">提交 A</text>
+<rect x="444" y="396" width="107" height="36" rx="7" fill="#e0eeff" stroke="none"/>
+<text x="497.5" y="420" font-size="16" font-weight="600" fill="#155bc1" text-anchor="middle">发送请求</text>
+<rect x="684" y="396" width="134" height="36" rx="7" fill="#e0eeff" stroke="none"/>
+<text x="751" y="420" font-size="16" font-weight="600" fill="#155bc1" text-anchor="middle">交付请求</text>
+<rect x="684" y="470" width="134" height="36" rx="7" fill="#e0eeff" stroke="none"/>
+<text x="751" y="494" font-size="16" font-weight="600" fill="#155bc1" text-anchor="middle">接收 A</text>
+<rect x="684" y="544" width="134" height="36" rx="7" fill="#dcf6ed" stroke="none"/>
+<text x="751" y="568" font-size="16" font-weight="600" fill="#087a60" text-anchor="middle">追加并同步</text>
+<rect x="834" y="470" width="119" height="36" rx="7" fill="#dcf6ed" stroke="none"/>
+<text x="893.5" y="494" font-size="16" font-weight="600" fill="#087a60" text-anchor="middle">CREATED</text>
+<rect x="985" y="395" width="130" height="38" rx="7" fill="#ffe0da" stroke="none"/>
+<text x="1050" y="420" font-size="16" font-weight="600" fill="#bb3733" text-anchor="middle">× 响应丢弃</text>
+<rect x="718" y="322" width="221" height="36" rx="7" fill="#fff1d3" stroke="none"/>
+<text x="828.5" y="346" font-size="16" font-weight="600" fill="#855207" text-anchor="middle">等待响应 · t=5 超时</text>
+<text x="1166" y="301" font-size="15" font-weight="400" fill="#5b7089" text-anchor="start">传输层  /  响应投递</text>
+<text x="1166" y="340" font-size="25" font-weight="700" fill="#bb3733" text-anchor="start">响应已丢弃</text>
+<text x="1166" y="384" font-size="15" font-weight="400" fill="#5b7089" text-anchor="start">任务 ID</text>
+<text x="1446" y="384" font-size="16" font-weight="600" fill="#14283f" text-anchor="end">A</text>
+<path d="M1166 396H1446" stroke="#dce5ee" stroke-width="1" fill="none" />
+<text x="1166" y="424" font-size="15" font-weight="400" fill="#5b7089" text-anchor="start">请求尝试</text>
+<text x="1446" y="424" font-size="16" font-weight="600" fill="#14283f" text-anchor="end">1</text>
+<path d="M1166 436H1446" stroke="#dce5ee" stroke-width="1" fill="none" />
+<text x="1166" y="464" font-size="15" font-weight="400" fill="#5b7089" text-anchor="start">父事件</text>
+<text x="1446" y="464" font-size="16" font-weight="600" fill="#14283f" text-anchor="end">生成 CREATED</text>
+<path d="M1166 476H1446" stroke="#dce5ee" stroke-width="1" fill="none" />
+<text x="1166" y="504" font-size="15" font-weight="400" fill="#5b7089" text-anchor="start">故障命中</text>
+<text x="1446" y="504" font-size="16" font-weight="600" fill="#14283f" text-anchor="end">1 次</text>
+<path d="M1166 516H1446" stroke="#dce5ee" stroke-width="1" fill="none" />
+<text x="1166" y="544" font-size="15" font-weight="400" fill="#5b7089" text-anchor="start">已同步记录</text>
+<text x="1446" y="544" font-size="16" font-weight="600" fill="#14283f" text-anchor="end">1 条</text>
+<path d="M1166 556H1446" stroke="#dce5ee" stroke-width="1" fill="none" />
+<text x="1166" y="584" font-size="15" font-weight="400" fill="#5b7089" text-anchor="start">客户端</text>
+<text x="1446" y="584" font-size="16" font-weight="600" fill="#14283f" text-anchor="end">等待响应</text>
+<path d="M1166 596H1446" stroke="#dce5ee" stroke-width="1" fill="none" />
+<text x="52" y="728" font-size="16" font-weight="400" fill="#5b7089" text-anchor="start">当前就绪事件    0</text>
+<text x="52" y="764" font-size="17" font-weight="600" fill="#155bc1" text-anchor="start">下一时刻   t = 3</text>
+<text x="52" y="798" font-size="18" font-weight="600" fill="#14283f" text-anchor="start">Broker #1 崩溃</text>
+<text x="319" y="736" font-size="16" font-weight="600" fill="#5b7089" text-anchor="start">Broker 视图</text>
+<text x="319" y="795" font-size="16" font-weight="600" fill="#5b7089" text-anchor="start">客户端视图</text>
+<rect x="464" y="708" width="278" height="45" rx="8" fill="#edf5ff" stroke="#91b4e3"/>
+<text x="481" y="737" font-size="16" font-weight="600" fill="#155bc1" text-anchor="start">待领取队列</text>
+<circle cx="655" cy="730" r="10" fill="#155bc1"/>
+<text x="674" y="736" font-size="17" font-weight="700" fill="#155bc1" text-anchor="start">A</text>
+<path d="M751 731h43" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<rect x="807" y="709" width="265" height="44" rx="7" fill="#f0ebfb" stroke="none"/>
+<text x="939.5" y="737" font-size="16" font-weight="600" fill="#654998" text-anchor="middle">工作区    0</text>
+<path d="M1081 731h43" stroke="#6484ac" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<rect x="1137" y="709" width="304" height="44" rx="7" fill="#e2f5eb" stroke="none"/>
+<text x="1289" y="737" font-size="16" font-weight="600" fill="#087a60" text-anchor="middle">完成区    0</text>
+<text x="466" y="794" font-size="17" font-weight="600" fill="#916015" text-anchor="start">○   A 尚未确认</text>
+<text x="670" y="794" font-size="16" font-weight="400" fill="#5b7089" text-anchor="start">等待首次响应，距离超时还有 3 个时间单位</text>
+<rect x="32" y="839" width="1436" height="74" rx="12" fill="white" stroke="#d6e1ed"/>
+<text x="53" y="882" font-size="17" font-weight="700" fill="#14283f" text-anchor="start">历史回放</text>
+<rect x="160" y="857" width="89" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="204.5" y="882" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">上一帧</text>
+<rect x="260" y="857" width="92" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="306" y="882" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">▶ 播放</text>
+<rect x="363" y="857" width="89" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="407.5" y="882" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">下一帧</text>
+<path d="M485 876H1010" stroke="#155bc1" stroke-width="4" fill="none" />
+<circle cx="1010" cy="876" r="8" fill="#155bc1"/>
+<text x="1033" y="882" font-size="16" font-weight="400" fill="#5b7089" text-anchor="start">当前帧  t=2</text>
+<rect x="1170" y="857" width="74" height="38" rx="7" fill="#fff" stroke="#d6e1ed"/>
+<text x="1207" y="882" font-size="16" font-weight="600" fill="#14283f" text-anchor="middle">1×</text>
+<rect x="1260" y="857" width="186" height="38" rx="7" fill="#e5efff" stroke="none"/>
+<text x="1353" y="882" font-size="16" font-weight="600" fill="#155bc1" text-anchor="middle">按记录重执行</text>
+</svg>
