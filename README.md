@@ -6,7 +6,7 @@
 
 当前真实队列模式已具备九条可编辑测试路线、进程故障注入、二维任务画布和历史回放。版本记录见 [CHANGELOG](docs/CHANGELOG.md)，首版覆盖缺口见 [MVP 规格第 7.1 节](docs/MVP-spec.md#71-当前实现验证状态)。
 
-v1.0.10 已接入[命令行仿真](#命令行仿真)，可控制单 Broker 的事件顺序、超时、崩溃与恢复。跨层故障规则、按记录重执行与网页仿真控制仍在规划中。
+v1.0.18 的[命令行仿真](#命令行仿真)支持单 Broker 事件调度、超时、崩溃恢复和请求/响应的丢弃、延迟、复制，也支持字节级存储故障、[串行场景独立判定](#串行场景独立判定)和[多客户端竞争](#多客户端竞争)。命令行支持[按记录重执行](#批内崩溃与按记录重执行)。启动服务后打开[仿真工作台](http://127.0.0.1:8765/sim)，可编辑 13 条预设并逐事件观察队列。
 
 - [主需求与验收](docs/MVP-spec.md#10-消息代理与确定性仿真) 说明两个客户端超时路径为何产生不同重试结果。
 - [仿真工作台](docs/UI-spec.md#10-仿真工作台) 包含界面示意、控制状态和交互验收。
@@ -106,6 +106,139 @@ ctest --test-dir build -C Release --output-on-failure
 
 每条控制命令以 END 收尾。EVENT 行按顺序记录游标、时间、事件 ID、类型、尝试 ID、Broker 代次、已同步记录数与结果。退出程序后仿真数据释放。
 
+### 复现两种提交超时
+
+在 PowerShell 中运行以下对照实验。第一次丢弃请求，第二次丢弃响应。观察 RECOVER 的已同步记录数、TIMEOUT 时刻与重试的 RECEIVE 行。
+
+```powershell
+foreach ($side in 'REQUEST','RESPONSE') {
+    @(
+        "FAULT loss $side 1 1 DROP 0 REQUIRED"
+        "RESPONSE_DELAY 1"
+        "SEND 1 5 SUBMIT QQ== cGF5bG9hZA=="
+        "CRASH 3"
+        "RESTART 4"
+        "UNTIL 5"
+        "RESPONSE_DELAY 0"
+        "SEND 6 5 SUBMIT QQ== cGF5bG9hZA=="
+        "RUN"
+        "FAULTS"
+    ) -replace ' ', "`t" | .\build\Release\pqrt.exe simulate
+}
+```
+
+FAULT 参数依次为唯一规则名、方向、尝试 ID、投递序号、动作、延迟量和 REQUIRED 或 OPTIONAL。DROP 的延迟量为 0，DELAY 为正整数，COPY 为副本的非负延迟。RESPONSE_DELAY 设定之后生成的响应的基础交付延迟。FAULTS 查看必需规则的命中情况。示例中的超时都发生在 t=5，重试应依次返回 CREATED 和 DUPLICATE。
+
+### 对照实验 · 同步失败后任务还在吗
+
+在项目根目录运行以下 PowerShell。每轮使用独立的仿真进程，先提交任务 A，再重启、查询并重试。
+
+```powershell
+foreach ($mode in "SYNC_ERROR_KEEP", "SYNC_ERROR_DROP") {
+    @(
+        "STORE_FAULT 1 $mode"
+        "SEND 0 0 SUBMIT QQ== eA=="
+        "RUN"
+        "RESTART 0"
+        "RUN"
+        "STORAGE"
+        "SEND 0 0 QUERY QQ=="
+        "RUN"
+        "SEND 0 0 SUBMIT QQ== eA=="
+        "RUN"
+        "FAULTS"
+    ) | ForEach-Object { $_ -replace " ", "`t" } | .\build\Release\pqrt.exe simulate
+}
+```
+
+看 RECEIVE 行。两轮首次都返回 OUTCOME_UNKNOWN。KEEP 保留完整尾帧，后续返回 FOUND、DUPLICATE。DROP 丢弃尾帧，后续返回 NOT_FOUND、CREATED。
+
+- STORE_FAULT 在 SEND 之前绑定尝试编号，每次尝试最多一条规则。还可选择 PARTIAL_CRASH（半帧）、CRASH_KEEP 或 CRASH_DROP（完整帧同步前崩溃）。
+- STORAGE 输出可见、保留、已同步及最近一次恢复截断的字节数。FAULTS 汇总传输和存储规则命中情况。
+- 停机时可用 CORRUPT 1 翻转第一帧正文的一位，再重启检查 RECOVERY_ERROR。记录从 1 开始编号。
+
+### 串行场景独立判定
+
+在项目根目录使用 Python 3.10+ 执行。每次使用新目录，保留上一次的证据。
+
+```powershell
+$out = "artifacts/oracle-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+python -B src/testbench/oracle.py examples/oracle.json --exe build/Release/pqrt.exe --out $out
+python -B src/testbench/oracle.py "$out/case.json" --trace "$out/trace.tsv" --out "$out-offline"
+```
+
+第一条命令运行 Broker，第二条仅核对保存的轨迹。两次预期均为 PASS、43 个事件。输出目录包含场景 case.json、仿真输入 commands.tsv、原始轨迹 trace.tsv 和判定 report.json。退出码 0、1、2 分别表示通过、断言失败、无法判定。
+
+[示例](examples/oracle.json) 每行一步，时间为绝对虚拟时刻，业务参数直接填文本。要测试同步失败，可把场景改成以下两步，判定器将在重启后自动查询 A。
+
+```json
+[
+  [0, "SUBMIT", "A", "payload", {"fault": "SYNC_ERROR_KEEP"}],
+  [1, "RESTART"]
+]
+```
+
+### 对照实验 · 响应与超时同时发生
+
+```powershell
+$out = "artifacts/network-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+python -B src/testbench/oracle.py examples/network.json --exe build/Release/pqrt.exe --out $out
+Get-Content "$out/trace.tsv" | Select-String "TIMEOUT|LATE|PAUSED|RECEIVE_RESUME"
+```
+
+[场景](examples/network.json) 先丢弃提交响应并重试，再交换两次查询的同刻执行顺序。预期 PASS，共 27 个事件。第三次尝试超时，迟到响应标为 LATE。第四次先接收，定时器取消。
+
+在业务步骤末尾的 JSON 对象中设置以下选项。
+
+| 字段 | 可选值与含义 |
+| --- | --- |
+| network | DROP_REQUEST、DROP_RESPONSE、DELAY_RESPONSE 或 COPY_RESPONSE，每次尝试至多一种 |
+| timeout | 从本步发送时刻算起，默认 0 关闭。丢包时必须大于 0 |
+| delay | 延迟响应时为正整数，复制时为副本延迟，可为 0 |
+| first | 只在响应延迟等于正超时时指定，TIMEOUT 默认先超时，RECEIVE 先交付 |
+
+每步排空后才开始下一步，后续时间要计入延迟和超时。
+### 多客户端竞争
+
+[示例](examples/competition.json) 先提交 A，再让 W1 和 W2 同时领取。以下命令在项目根目录运行。
+
+```powershell
+$out = "artifacts/competition-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+python -B src/testbench/oracle.py examples/competition.json --exe build/Release/pqrt.exe --out $out
+Get-Content "$out/trace.tsv" | Select-String "CLAIMED|NO_READY_TASK|LEASED|SYNC"
+```
+
+预期 PASS，共 22 个事件。W2 先交付并取得租约，W1 先收到 NO_READY_TASK。终态查询显示持有者 VzI=（W2），代次 1，截止时刻 11。全程两次同步，分别对应提交和领取。
+
+BATCH 的请求列表至少包含两条业务操作。deliver 和 receive 分别控制交付和接收，取值必须是从 1 开始的完整排列。默认按声明顺序交付，默认按交付顺序接收。把示例的 deliver 改成 [1, 2]，领取者应变成 W1。仅交换 receive 不改变领取者。每条请求可独立配置 network、timeout、delay。丢包要求正超时。批内同刻超时优先，不接受 first 或存储故障，可在批次之间重启，或使用下文的同步后崩溃点。
+
+### 竞争与故障组合验证
+
+在项目根目录运行[组合场景](examples/cross-layer.json)，再离线核对同一份轨迹。
+
+```powershell
+$out = "artifacts/cross-layer-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+python -B src/testbench/oracle.py examples/cross-layer.json --exe build/Release/pqrt.exe --out $out
+python -B src/testbench/oracle.py "$out/case.json" --trace "$out/trace.tsv" --out "$out-offline"
+Get-Content "$out/trace.tsv" | Select-String "DROPPED|TIMED_OUT|FOUND|STALE_LEASE|STORAGE"
+```
+
+两轮预期均为 PASS、55 个事件。先看游标 23，W1 已超时，A 仍为 LEASED。游标 30 显示重启后 A 恢复 READY。W2 重领后，测试台主动注入旧代次请求，游标 41 应返回 STALE_LEASE。游标 55 验证第二次重启后仍为 DONE、代次 2、结果 ZG9uZQ==（done）。
+
+### 批内崩溃与按记录重执行
+
+重新编译后，在项目根目录运行 [inflight.json](examples/inflight.json)。批内 crash_after_sync 选中第 2 条请求，在 B 已同步但尚未应用时模拟崩溃，并在同一虚拟时刻重启。D 通过 deliver_after 延迟到重启后交付。
+
+```powershell
+$out = "artifacts/inflight-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+python -B src/testbench/oracle.py examples/inflight.json --exe build/Release/pqrt.exe --out $out
+python -B src/testbench/oracle.py "$out/replay.json" --exe build/Release/pqrt.exe --out "$out-rerun"
+Get-Content "$out-rerun/alignment.json"
+Get-Content "$out/trace.tsv" | Select-String "INVALIDATED|DROPPED|LATE|RECOVER"
+```
+
+预期两次 PASS，各 63 个事件，match 为 true。游标 21 恢复 A、B，22 旧回调失效，24 旧请求丢弃，28 收到迟到的旧响应。timeline.json 包含每个事件后的实际快照，report.json 给出判定。只读查看历史无需启动 Broker。用 replay.json 和 --exe 会新建进程重执行，用 case.json 和 --trace 仅离线核对原轨迹。复现包包含任务内容和结果，请按原始数据管理。
+
 ## 交互演示台
 
 ### 启动
@@ -125,6 +258,19 @@ Start-Process 'http://127.0.0.1:8765/'
 静态前端由 Python 后端一并提供。进页面后，点「启动队列」，后端会启动 `pqrt.exe` 子进程。默认会话是自由操作。要切换预设场景，先选场景，再点「新建演示」和「启动队列」。
 
 如果默认端口已被其他程序使用，可以在后端启动命令后加 `--port 8876`，浏览器对应打开 `http://127.0.0.1:8876/`。如需使用其他位置的队列程序，可加 `--pqrt "D:\path\pqrt.exe"`。
+
+### 仿真工作台快速体验
+
+保持上面的 Python 服务运行，进入 [仿真工作台](http://127.0.0.1:8765/sim)。选择 SIM-02，点击「创建运行」，保留默认的「同步确认 后」断点。
+
+1. 点击「运行到断点」。游标 4 已同步一条记录，A 尚未出现在任务表。
+2. 点击「下一事件」。游标 5 执行 APPLY，A 进入待领取区。
+3. 将目标时刻设为 2，点击「推进至 t」。游标 7 响应丢失。切换到客户端视图，首次请求仍在等待。
+4. 点击「运行到底」。检查重试返回 DUPLICATE，最终判定 PASS。拖动历史进度条可查看旧快照。导出复现包再导入会新建进程并对齐轨迹。
+
+SIM-03 先点「下一步」完成提交，再在候选区选择先交付者。SIM-08 故意设置错误预期，点击首差异后可复制编辑，把重试预期改为 DUPLICATE 再运行。SIM-08B 的必需故障未命中，应为 INCONCLUSIVE。
+
+日常使用只需已有的 Python 和编译产物。可选浏览器回归使用 Edge 和 Python Playwright，安装后执行 `python -B tests/workbench_browser.py`。
 
 ### 关闭
 
@@ -161,4 +307,4 @@ if ($pqrtListener) {
 
 ## 后续展望
 
-PQRT 优先交付请求丢失与响应丢失的对照实验，再扩展到重启、调度改选和确定性重执行。后续可基于复现包自动删减与失败无关的操作，将最短已知失败序列固化为回归用例。
+PQRT 已支持请求与响应丢失对照实验、批内重启和命令行确定性重执行。后续可基于复现包自动删减与失败无关的操作，将最短已知失败序列固化为回归用例。

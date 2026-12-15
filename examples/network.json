@@ -1,0 +1,6 @@
+[
+  [0, "SUBMIT", "A", "x", {"network": "DROP_RESPONSE", "timeout": 2}],
+  [2, "SUBMIT", "A", "x"],
+  [3, "QUERY", "A", {"network": "DELAY_RESPONSE", "delay": 2, "timeout": 2, "first": "TIMEOUT"}],
+  [5, "QUERY", "A", {"network": "DELAY_RESPONSE", "delay": 2, "timeout": 2, "first": "RECEIVE"}]
+]

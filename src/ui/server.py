@@ -10,11 +10,16 @@ from threading import Lock
 
 from pipeline import PipelineRun, catalog, validate_plan
 from session import Session
+from simulation import Simulation, compile_ui, presets
 
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = Path(__file__).with_name("static")
 FILES = {
+    "/sim": ("sim.html", "text/html; charset=utf-8"),
+    "/sim-icon.svg": ("sim-icon.svg", "image/svg+xml"),
+    "/sim.css": ("sim.css", "text/css; charset=utf-8"),
+    "/sim.js": ("sim.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -29,7 +34,7 @@ class DemoServer(ThreadingHTTPServer):
         self.lock = Lock()
         self.session_args = (executable, artifacts, timeout)
         self.session = Session(*self.session_args)
-        self.pipeline = None
+        self.pipeline = self.sim = None
         super().__init__(address, DemoHandler)
 
 
@@ -65,7 +70,14 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._local_request():
             return
-        if self.path == "/api/session":
+        if self.path in ("/api/sim", "/api/sim/export"):
+            with self.server.lock:
+                sim = self.server.sim
+                if self.path.endswith("export"):
+                    self._json(200, {"id": sim.id, "bundle": sim.bundle} if sim else {})
+                else:
+                    self._json(200, {"presets": presets(), "run": sim.snapshot() if sim else None})
+        elif self.path == "/api/session":
             with self.server.lock:
                 snapshot = self.server.session.snapshot()
                 self._json(HTTPStatus.OK, {"session": snapshot})
@@ -82,9 +94,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             raise ValueError("请发送 application/json 请求")
         length = self.headers.get("Content-Length", "")
-        if not length.isascii() or not length.isdecimal() or len(length) > 6:
+        if not length.isascii() or not length.isdecimal() or len(length) > 8:
             raise ValueError("请求长度无效")
-        if not 0 < int(length) <= 512 * 1024:
+        if not 0 < int(length) <= (16 * 1024 * 1024 if self.path == "/api/sim" else 512 * 1024):
             raise ValueError("请求内容过大或为空")
         self.connection.settimeout(30)
         data = json.loads(self.rfile.read(int(length)))
@@ -95,7 +107,7 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._local_request():
             return
-        if self.path not in {"/api/session", "/api/session/actions"} | PIPELINE_ROUTES:
+        if self.path not in {"/api/sim", "/api/session", "/api/session/actions"} | PIPELINE_ROUTES:
             self._json(HTTPStatus.NOT_FOUND, {"error": "接口不存在"})
             return
         try:
@@ -107,6 +119,14 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.CONFLICT, {"error": "有操作正在执行，请等待当前步骤结束"})
             return
         try:
+            if self.path == "/api/sim" and data.get("op") == "validate":
+                # 草稿校验不创建进程，也不占用执行游标。
+                _, _, events = compile_ui(data.get("case"))
+                self._json(200, {"events": len(events)})
+                return
+            if self.path == "/api/sim":
+                self._sim_post(data)
+                return
             if self.path in PIPELINE_ROUTES:
                 self._pipeline_post(data)
                 return
@@ -131,6 +151,25 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error), **current})
         finally:
             self.server.lock.release()
+
+    def _sim_post(self, data):
+        """在同一互斥区内校验运行身份与游标，防止旧标签页重复推进。"""
+        sim = self.server.sim
+        if data.get("id") != (sim.id if sim else None) or data.get("cursor") != (sim.cursor if sim else 0):
+            self._json(409, {"error": "运行或游标已变化，请刷新同步"})
+            return
+        try:
+            if data.get("op") == "create":
+                if sim and not sim.report:
+                    raise ValueError("请先结束当前运行")
+                sim = self.server.sim = Simulation(self.server.session_args[0], data)
+            elif sim:
+                sim.control(data)
+            else:
+                raise ValueError("请先创建运行")
+            self._json(200, {"run": sim.snapshot()})
+        except (ValueError, TypeError, AttributeError, IndexError, OSError, RecursionError) as exc:
+            self._json(400, {"error": str(exc)})
 
     def _pipeline_snapshot(self):
         pipeline = self.server.pipeline
@@ -186,6 +225,8 @@ def main():
         finally:
             with server.lock:
                 server.session.close()
+                if server.sim:
+                    server.sim.close()
                 if server.pipeline:
                     server.pipeline.stop()
 

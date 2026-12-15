@@ -1,0 +1,18 @@
+[
+  [0, "SUBMIT", "A", "x"],
+  [1, "BATCH", [
+    ["CLAIM", "W1", 10, {"network": "DROP_RESPONSE", "timeout": 2}],
+    ["CLAIM", "W2", 10]
+  ]],
+  [3, "QUERY", "A"],
+  [4, "CRASH"],
+  [5, "RESTART"],
+  [5, "QUERY", "A"],
+  [6, "CLAIM", "W2", 10],
+  [7, "BATCH", [
+    ["COMPLETE", "A", 1, "old"],
+    ["COMPLETE", "A", 2, "done"]
+  ], {"receive": [2, 1]}],
+  [8, "CRASH"],
+  [9, "RESTART"]
+]

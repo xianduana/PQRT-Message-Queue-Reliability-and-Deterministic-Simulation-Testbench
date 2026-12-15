@@ -144,7 +144,7 @@ input[readonly] { background: #f0f4f8; }
 .check-line { align-items: center; justify-content: space-between; }
 .check-line .pill { flex-shrink: 0; }
 .workbench-nav { display: flex; gap: 5px; margin-bottom: 24px; padding: 4px; width: fit-content; border: 1px solid #d3dfe9; border-radius: 10px; background: #e2eaf1; }
-.mode-button { padding: 7px 16px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #3e5369; font-weight: 650; font-size: 13px; cursor: pointer; }
+.mode-button { text-decoration:none; padding: 7px 16px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #3e5369; font-weight: 650; font-size: 13px; cursor: pointer; }
 .mode-button[aria-pressed="true"] { color: var(--primary-deep); background: #fff; border-color: #d2e0ec; box-shadow: 0 1px 4px #172c4214; }
 .pipeline-intro { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .pipeline-intro p { margin: 0; color: var(--muted); font-size: 14px; }

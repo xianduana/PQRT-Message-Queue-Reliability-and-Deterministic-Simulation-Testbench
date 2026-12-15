@@ -15,7 +15,10 @@ void Broker::enqueue(Tick time, std::vector<std::string> fields, Tick timeout) {
         throw Error("invalid request time");
     const Id id = next_attempt_++;
     Request request{id, epoch_, std::move(fields)};
-    timeline_.at(time, "DELIVER", id, [this, request] { deliver(request); });
+    timeline_.at(time, "DELIVER", id, [this, request] {
+        transport_.route(SimTransport::Direction::Request, request.attempt,
+                         [this, request] { deliver(request); });
+    });
     if (timeout) {
         timers_[id] = timeline_.at(timeline_.now() + timeout, "TIMEOUT", id, [this, id] {
             timers_.erase(id);
@@ -29,7 +32,7 @@ void Broker::enqueue(Tick time, std::vector<std::string> fields, Tick timeout) {
 
 // 旧代次请求不能投递给恢复后的实例；忙碌时后续请求按交付顺序排队。
 void Broker::deliver(Request request) {
-    if (request.epoch != epoch_ || state_ == State::Down || state_ == State::Recovering) {
+    if (request.epoch != epoch_ || (state_ != State::Serving && state_ != State::Busy)) {
         outcome_ = "DROPPED";
         return;
     }
@@ -62,8 +65,16 @@ void Broker::process_next() {
             return;
         }
         phase(request, "APPEND", [this, request, candidate] {
+            if (storage_.append(request.attempt, *candidate.event) == SimStorage::Result::Crash) {
+                crash();
+                return;
+            }
             phase(request, "SYNC", [this, request, candidate] {
-                durable_.push_back(*candidate.event);
+                if (storage_.sync(request.attempt) == SimStorage::Result::SyncError) {
+                    crash();
+                    send_response(request.attempt, "OUTCOME_UNKNOWN");
+                    return;
+                }
                 phase(request, "APPLY", [this, request, candidate] {
                     core_.apply_event(*candidate.event);
                     respond(request, candidate.response);
@@ -76,19 +87,34 @@ void Broker::process_next() {
 // 发送后响应归传输层所有，允许跨进程重启交付。迟到响应不得改写超时结果。
 void Broker::respond(const Request& request, std::string response) {
     phase(request, "SEND", [this, id = request.attempt, response = std::move(response)] {
-        outcome_ = response;
-        timeline_.at(timeline_.now(), "RECEIVE", id, [this, id, response] {
-            auto timer = timers_.extract(id);
-            if (timer.empty()) {
-                outcome_ = "LATE\t" + response;
-                return;
-            }
-            timeline_.cancel(timer.mapped());
-            outcome_ = response;
-        });
+        send_response(id, response);
         state_ = State::Serving;
         process_next();
     });
+}
+
+// 将业务结果或同步失败通知交给传输层，保留延迟和丢包语义。
+void Broker::send_response(Id id, const std::string& response) {
+    outcome_ = response;
+    if (response_delay_ > std::numeric_limits<Tick>::max() - timeline_.now()) {
+        outcome_ = "TIME_OVERFLOW";
+    } else {
+        timeline_.at(timeline_.now() + response_delay_, "RECEIVE", id, [this, id, response] {
+            transport_.route(SimTransport::Direction::Response, id,
+                             [this, id, response] { receive(id, response); });
+        });
+    }
+}
+
+// 只有首次及时送达的响应能结束等待，重复及迟到响应仅记录轨迹。
+void Broker::receive(Id id, const std::string& response) {
+    auto timer = timers_.extract(id);
+    if (timer.empty()) {
+        outcome_ = "LATE\t" + response;
+        return;
+    }
+    timeline_.cancel(timer.mapped());
+    outcome_ = response;
 }
 
 // 崩溃只清空易失状态，外部客户端定时器仍由全局时间驱动。
@@ -98,6 +124,7 @@ void Broker::crash() {
         return;
     }
     state_ = State::Down;
+    storage_.crash();
     inbox_.clear();
     core_ = QueueCore{};
     outcome_ = "DOWN";
@@ -117,7 +144,13 @@ void Broker::restart() {
             outcome_ = "INVALIDATED";
             return;
         }
-        core_ = QueueCore::recover(durable_);
+        try {
+            core_ = QueueCore::recover(storage_.recover());
+        } catch (const Error& error) {
+            state_ = State::RecoveryError;
+            outcome_ = error.what();
+            return;
+        }
         state_ = State::Serving;
         outcome_ = "SERVING";
     });
@@ -128,18 +161,63 @@ void Broker::step(Id id) {
     const auto& event = timeline_.event(id);
     const auto kind = event.kind;
     const auto attempt = event.attempt;
+    const auto parent = event.parent;
     outcome_.clear();
     timeline_.execute(id);
     output_ << "EVENT\t" << timeline_.cursor() << '\t' << timeline_.now() << '\t' << id
-            << '\t' << kind << '\t' << attempt << '\t' << epoch_ << '\t' << durable_.size()
+            << '\t' << kind << '\t' << attempt << '\t' << epoch_ << '\t' << storage_.confirmed_count()
             << '\t' << outcome_ << '\n';
+    if (observe_) snapshot(parent);
+}
+
+// 统一 STATUS 和快照使用的进程状态名称。
+const char* Broker::state_name() const {
+    return state_ == State::RecoveryError ? "RECOVERY_ERROR" :
+           state_ == State::Down ? "DOWN" : state_ == State::Busy ? "BUSY" :
+           state_ == State::Recovering ? "RECOVERING" : "SERVING";
+}
+
+// 事件结束后只读采样。任务行再编码，避免内层制表符破坏列边界。
+void Broker::snapshot(Id parent) const {
+    output_ << "FRAME\t" << timeline_.cursor() << '\t' << parent << '\t' << state_name()
+            << '\t' << timeline_.now() - started_ << '\t' << timers_.size();
+    output_ << '\t';
+    storage_.write_offsets(output_, ',');
+    output_ << '\t';
+    for (auto id : timeline_.candidates()) {
+        const auto& candidate = timeline_.event(id);
+        output_ << id << ',' << timeline_.due(id) << ',' << candidate.kind << ',' << candidate.attempt << ';';
+    }
+    for (const auto& task : core_.snapshot(timeline_.now() - started_))
+        output_ << '\t' << b64_encode(task);
+    output_ << '\n';
 }
 
 // 每条控制命令独占事件循环。RUN 的可选参数是执行前断点的事件名称。
 void Broker::control(const std::vector<std::string>& fields) {
     if (fields.empty()) throw Error("missing command");
     const auto& op = fields.front();
-    if (op == "SEND" && fields.size() >= 4) {
+    if (op == "OBSERVE" && fields.size() == 1) {
+        observe_ = true;
+    } else if (op == "STORE_FAULT" && fields.size() == 3) {
+        const auto id = parse_int<Id>(fields[1]);
+        if (id < next_attempt_) throw Error("attempt already scheduled");
+        storage_.configure(id, fields[2]);
+    } else if (op == "STORAGE" && fields.size() == 1) {
+        storage_.inspect(output_);
+    } else if (op == "CORRUPT" && fields.size() == 2) {
+        if (state_ != State::Down) throw Error("corruption requires down broker");
+        storage_.corrupt(parse_int<std::size_t>(fields[1]));
+        output_ << "CORRUPTED\t" << fields[1] << '\n';
+    } else if (op == "FAULT") {
+        transport_.configure(fields);
+    } else if (op == "FAULTS" && fields.size() == 1) {
+        transport_.report(storage_.report(output_));
+    } else if (op == "RESPONSE_DELAY" && fields.size() == 2) {
+        const auto delay = parse_int<Tick>(fields[1]);
+        if (delay > std::numeric_limits<Tick>::max() - timeline_.now()) throw Error("invalid response delay");
+        response_delay_ = delay;
+    } else if (op == "SEND" && fields.size() >= 4) {
         enqueue(parse_int<Tick>(fields[1]), {fields.begin() + 3, fields.end()}, parse_int<Tick>(fields[2]));
     } else if ((op == "CRASH" || op == "RESTART") && fields.size() == 2) {
         timeline_.at(parse_int<Tick>(fields[1]), op, 0, [this, op] {
@@ -147,10 +225,9 @@ void Broker::control(const std::vector<std::string>& fields) {
             else restart();
         });
     } else if (op == "STATUS" && fields.size() == 1) {
-        const char* state = state_ == State::Down ? "DOWN" : state_ == State::Busy ? "BUSY" :
-                            state_ == State::Recovering ? "RECOVERING" : "SERVING";
+        const char* state = state_name();
         output_ << "STATUS\t" << timeline_.cursor() << '\t' << timeline_.now() << '\t'
-                << epoch_ << '\t' << state << '\t' << durable_.size() << '\t' << timers_.size() << '\n';
+                << epoch_ << '\t' << state << '\t' << storage_.confirmed_count() << '\t' << timers_.size() << '\n';
         for (auto id : timeline_.candidates()) {
             const auto& event = timeline_.event(id);
             output_ << "NEXT\t" << id << '\t' << timeline_.due(id) << '\t'

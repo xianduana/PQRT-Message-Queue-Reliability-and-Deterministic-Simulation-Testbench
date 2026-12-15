@@ -1,4 +1,5 @@
 #include "journal.hpp"
+#include "frames.hpp"
 
 #include "../common/errors.hpp"
 #include "../common/protocol.hpp"
@@ -18,8 +19,6 @@
 
 namespace pqrt::storage {
 namespace {
-
-constexpr std::uint32_t kMaxRecordBytes = 2 * 1024 * 1024;
 
 // 输入：文件句柄和字节片段；输出：无。处理系统允许的部分写入，直至数据全部落入文件缓存。
 #ifdef _WIN32
@@ -83,13 +82,7 @@ void Journal::crash_if(std::string_view stage, char event_kind) const {
 // 输入：一条业务事件；输出：无。帧格式为 little-endian length、little-endian CRC32、事件 UTF-8 文本。
 // 写入流程：阶段钩子 → 完整追加 → FlushFileBuffers/fsync → 同步后钩子；任一写入/同步错误抛 StorageUncertain。
 void Journal::append(std::string_view event) {
-    if (event.empty() || event.size() > kMaxRecordBytes) throw StorageUncertain("record exceeds maximum size");
-    std::string frame;
-    const auto length = static_cast<std::uint32_t>(event.size());
-    const auto checksum = crc32(event);
-    for (int i = 0; i < 4; ++i) frame.push_back(static_cast<char>((length >> (i * 8)) & 0xff));
-    for (int i = 0; i < 4; ++i) frame.push_back(static_cast<char>((checksum >> (i * 8)) & 0xff));
-    frame.append(event);
+    const auto frame = encode_frame(event);
     std::error_code directory_error;
     if (path_.has_parent_path()) std::filesystem::create_directories(path_.parent_path(), directory_error);
     if (directory_error) throw StorageUncertain("cannot create queue log directory");
@@ -133,28 +126,12 @@ std::vector<std::string> Journal::read_events() {
     std::ifstream in(path_, std::ios::binary);
     if (!in) throw Error("RECOVERY_ERROR: cannot open log");
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    std::vector<std::string> events;
-    std::size_t offset = 0;
-    while (offset < bytes.size()) {
-        const auto remaining = bytes.size() - offset;
-        if (remaining < 8) { truncate_file(path_, offset); break; }
-        // 输入：帧内偏移；输出：该位置的 4 字节小端整数，用于解出记录长度或校验值。
-        auto read32 = [&](std::size_t pos) {
-            std::uint32_t value = 0;
-            for (int i = 0; i < 4; ++i)
-                value |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[pos + i])) << (i * 8);
-            return value;
-        };
-        const auto length = read32(offset);
-        const auto checksum = read32(offset + 4);
-        if (length == 0 || length > kMaxRecordBytes) throw Error("RECOVERY_ERROR: invalid record length");
-        if (remaining - 8 < length) { truncate_file(path_, offset); break; }
-        const std::string_view event(bytes.data() + offset + 8, length);
-        if (crc32(event) != checksum) throw Error("RECOVERY_ERROR: checksum mismatch");
-        events.emplace_back(event);
-        offset += 8 + length;
+    auto decoded = decode_frames(bytes);
+    if (decoded.valid_bytes < bytes.size()) {
+        in.close();
+        truncate_file(path_, decoded.valid_bytes);
     }
-    return events;
+    return std::move(decoded.events);
 }
 
 } // namespace pqrt::storage

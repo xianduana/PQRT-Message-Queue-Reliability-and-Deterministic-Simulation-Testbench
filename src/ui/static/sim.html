@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/sim-icon.svg"><title>PQRT · 仿真工作台</title><link rel="stylesheet" href="/sim.css"><script defer src="/sim.js"></script></head>
+<body>
+<header><div class="brand"><i>▰</i> PQRT <span>可靠性测试台</span></div><nav><a href="/">真实队列</a><b>仿真工作台</b></nav><div class="grow"></div><span id="connection">连接中</span><button id="refresh">↻ 同步</button></header>
+<main>
+<section class="bar">
+<select id="preset" aria-label="场景"></select><strong id="state"></strong>
+<div class="grow"></div><div id="metrics"></div>
+<button id="import">↑ 导入复现包</button><input hidden type="file" id="file" accept=".json">
+<button id="export">↓ 导出</button>
+</section>
+<section class="controls">
+<button id="create" class="primary">创建运行</button><button id="step">▸ 下一事件</button><button id="route">下一步</button>
+<button id="play" class="primary">▶ 继续</button><button id="finish">运行到底</button><button id="stop">结束</button><i></i>
+<select id="point" aria-label="断点事件"></select><button id="break">运行到断点</button>
+<input id="time" aria-label="目标时刻" type="number" min="0" value="5"><button id="until">推进至 t</button>
+<div class="grow"></div><span id="progress"></span></section>
+<div id="message" role="status" hidden></div>
+<div class="layout">
+<aside class="panel left"><div class="title">测试路线 <button id="edit">编辑路线</button></div>
+<div id="steps"></div><div class="foot" id="notes"></div></aside>
+<div class="center">
+<section class="panel"><div class="title">事件时间线 <small id="cursor"></small><div class="grow"></div><button id="prevFault">定位故障</button><button id="latest">返回最新</button></div>
+<div id="timeline"></div>
+<div class="scrub"><b>历史回放</b><button id="back">◀</button><button id="replay">播放</button><button id="forward">▶</button><input id="slider" aria-label="回放游标" type="range" min="0" max="0" value="0"><select id="speed" aria-label="播放速度"><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option></select></div>
+</section>
+<section class="panel"><div class="title">任务画布 <small id="broker"></small><div class="grow"></div><button id="tasks">Broker</button><button id="clients">客户端</button></div>
+<div id="board"></div><div id="bytes"></div></section>
+<section class="panel"><div class="title">调度与候选 <small>执行边界</small></div><div id="candidates"></div></section>
+</div>
+<aside class="panel right"><div class="title">事件详情 <small id="eventid"></small></div><div id="details"></div><div class="title">判定与证据</div><div id="verdict"></div></aside>
+</div></main>
+<dialog id="editor"><form id="draft"><div class="title">路线编排 <small>虚拟时间 · 按步骤执行</small><button type="button" id="cancel">关闭</button></div>
+<div id="rows"></div><div class="bar"><button type="button" id="add">＋ 业务步骤</button><button type="button" id="batch">＋ 竞争批次</button>
+<div class="grow"></div><button class="primary">保存草稿</button></div><p id="invalid"></p></form></dialog>
+</body></html>

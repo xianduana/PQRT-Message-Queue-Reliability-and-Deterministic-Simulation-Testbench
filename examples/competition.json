@@ -1,0 +1,7 @@
+[
+  [0, "SUBMIT", "A", "x"],
+  [1, "BATCH", [
+    ["CLAIM", "W1", 10],
+    ["CLAIM", "W2", 10]
+  ], {"deliver": [2, 1], "receive": [1, 2]}]
+]

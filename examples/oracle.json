@@ -1,0 +1,10 @@
+[
+  [0, "SUBMIT", "A", "payload"],
+  [0, "CLAIM", "worker", 2],
+  [2, "COMPLETE", "A", 1, "old"],
+  [2, "CLAIM", "worker", 5],
+  [2, "COMPLETE", "A", 1, "old"],
+  [3, "COMPLETE", "A", 2, "done"],
+  [4, "CRASH"],
+  [5, "RESTART"]
+]

@@ -7,7 +7,7 @@ namespace pqrt::sim {
 Scheduler::Id Timeline::at(Tick time, std::string kind, Id attempt, Action action) {
     if (time < now_ || !action || next_ == 0) throw Error("invalid event");
     const auto id = next_++;
-    events_.emplace(Key{time, id}, Event{std::move(kind), attempt, std::move(action)});
+    events_.emplace(Key{time, id}, Event{std::move(kind), attempt, std::move(action), current_});
     times_.emplace(id, time);
     return id;
 }
@@ -69,7 +69,15 @@ void Timeline::execute(Id id) {
     auto node = events_.extract({time, id});
     times_.erase(id);
     ++cursor_;
-    node.mapped().action();
+    // 外部命令注册的事件没有父事件。回调内派生的事件记录当前注册号。
+    current_ = id;
+    try {
+        node.mapped().action();
+    } catch (...) {
+        current_ = 0;
+        throw;
+    }
+    current_ = 0;
 }
 
 } // namespace pqrt::sim

@@ -1,0 +1,12 @@
+[
+  [0, "SUBMIT", "A", "x"],
+  [1, "BATCH", [
+    ["CLAIM", "W1", 10, {"network": "DELAY_RESPONSE", "delay": 3, "timeout": 2}],
+    ["SUBMIT", "B", "y", {"timeout": 4}],
+    ["SUBMIT", "C", "z", {"timeout": 3}],
+    ["SUBMIT", "D", "w", {"deliver_after": 1, "timeout": 3}]
+  ], {"crash_after_sync": 2}],
+  [5, "CLAIM", "W2", 10],
+  [6, "COMPLETE", "A", 1, "old"],
+  [6, "COMPLETE", "A", 2, "done"]
+]

@@ -10,6 +10,88 @@
 
 ## 更新列表
 
+### v1.0.18
+
+#### Added
+
+- [仿真工作台](../src/ui/static/sim.html) 提供 13 条预设、表单编排、断点、同刻竞争选择、四泳道事件时间线、任务画布、只读回放、首差异定位和复现包导入导出。
+- [HTTP 桥接](../src/ui/simulation.py) 管理独立仿真进程，按运行 ID 和执行游标拒绝过期操作。新增 [HTTP 契约](../tests/workbench_contract.py) 与 [Edge 验收](../tests/workbench_browser.py)。
+
+#### Changed
+
+- 参考模型支持丢包等待期间重启、指定损坏帧及客户端预期断言。复现包仍使用模型兼容标识 1.0.17。
+
+### v1.0.17
+
+#### Added
+
+- [批内重启场景](../examples/inflight.json) 覆盖同步后应用前崩溃、旧回调失效、收件箱清空、跨代请求丢弃与旧响应迟到。
+- [Broker 采样](../src/sim/broker.cpp) 与[事件调度](../src/sim/scheduler.cpp) 输出逐事件任务、存储、候选及父事件证据。
+- [时间线和复现包](../src/testbench/artifacts.py) 支持版本、摘要及调度校验，重新执行后输出对齐结果和首差异。
+
+#### Changed
+
+- [独立判定](../src/testbench/oracle.py) 逐帧检查可见任务和本地时间。[契约测试](../tests/oracle_contract.py) 增加跨代恢复、导入拒绝和快照篡改验证。
+
+### v1.0.16
+
+#### Added
+
+- [组合场景](../examples/cross-layer.json) 串联领取竞争、响应丢失、客户端超时、两次崩溃恢复、重领和旧代次拒绝。
+- [契约测试](../tests/oracle_contract.py) 核对四次同步、三处篡改定位、跨客户端超时顺序和批次时间边界。
+
+#### Changed
+
+- [参考模型](../src/testbench/reference.py) 支持每条批内请求独立配置传输规则与超时，按虚拟时刻和注册号处理延迟续投、响应副本和超时。
+
+### v1.0.15
+
+#### Added
+
+- [参考模型](../src/testbench/reference.py) 支持同刻 BATCH，独立指定请求交付和响应接收顺序，按尝试核对响应、同步计数和终态。
+- 新增[竞争示例](../examples/competition.json)与[自动验收](../tests/oracle_contract.py)，覆盖双人四种排列、三人争两项、旧代次拒绝、错误轨迹和无效排列。
+
+### v1.0.14
+
+#### Added
+
+- [传输参考模型](../src/testbench/network.py) 支持请求和响应丢失、延迟响应、复制响应、超时及同刻先后选择。
+- 新增[同刻调度示例](../examples/network.json)与[离线篡改、重试、跨层故障测试](../tests/oracle_contract.py)。
+
+#### Changed
+
+- [场景编译器](../src/testbench/reference.py) 分别跟踪注册号和执行游标。[判定器](../src/testbench/oracle.py) 核对传输规则、暂停位置及迟到响应字段。
+
+### v1.0.13
+
+#### Added
+
+- [串行参考模型](../src/testbench/reference.py) 独立推导任务状态、租约、预期响应和存储边界，运行结束自动补充查询。
+- [判定器](../src/testbench/oracle.py) 支持实际运行和离线核对，输出场景、命令、轨迹与报告。失败时定位首个可证实的字段差异。
+- [契约测试](../tests/oracle_contract.py) 覆盖错误结果、缺失证据、五种存储故障、租约截止点、重启恢复与终态校验。
+
+### v1.0.12
+
+#### Added
+
+- [仿真存储](../src/sim/storage.cpp) 支持半帧崩溃、未同步尾帧保留或丢弃、同步失败和完整帧损坏，提供字节边界及规则命中查询。
+- [仿真契约测试](../tests/simulation_contract.py) 增加残尾修复、恢复后重试、损坏偏移和未命中规则校验。
+
+#### Changed
+
+- [真实日志](../src/storage/journal.cpp) 与仿真模式共用[帧编码及恢复校验](../src/storage/frames.cpp)。[Broker](../src/sim/broker.cpp) 在同步失败时停止服务并通过传输层反馈结果未知。
+
+### v1.0.11
+
+#### Added
+
+- [仿真传输层](../src/sim/transport.cpp) 支持按尝试与投递序号丢弃、延迟和复制请求或响应。新增基础响应延迟、故障命中轨迹和规则检查。
+- 主规格第 4 节补充传输实现图，UI 规格同步事件含义。README 提供两种提交超时的复现命令。
+
+#### Verified
+
+- Windows MSVC Release 下 CTest 五组通过。SIM-01 与 SIM-02 均在 t=5 超时，重试分别返回 CREATED 与 DUPLICATE，最终结果均为 done。另验证副本延迟、跨重启迟到、重复响应和规则冲突。
+
 ### v1.0.10
 
 #### Added

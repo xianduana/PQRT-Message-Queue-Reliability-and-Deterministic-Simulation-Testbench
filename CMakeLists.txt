@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PQRT VERSION 1.0.10 LANGUAGES CXX)
+project(PQRT VERSION 1.0.18 LANGUAGES CXX)
 
 add_library(pqrt_core STATIC src/common/protocol.cpp src/queue/core.cpp src/queue/runtime.cpp)
 target_compile_features(pqrt_core PUBLIC cxx_std_20)
@@ -11,6 +11,9 @@ add_executable(pqrt
   src/common/platform.cpp
   src/queue/server.cpp
   src/sim/scheduler.cpp
+  src/sim/transport.cpp
+  src/sim/storage.cpp
+  src/storage/frames.cpp
   src/sim/broker.cpp
   src/storage/journal.cpp
   src/testbench/runner.cpp
@@ -34,6 +37,10 @@ if(BUILD_TESTING)
   if(Python3_Interpreter_FOUND)
     add_test(NAME sim.contract COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/simulation_contract.py" $<TARGET_FILE:pqrt>)
+    add_test(NAME oracle.contract COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle_contract.py" $<TARGET_FILE:pqrt>)
+    add_test(NAME ui.workbench COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/workbench_contract.py" $<TARGET_FILE:pqrt>)
     add_test(NAME ui.pipelines COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/pipeline_contract.py" $<TARGET_FILE:pqrt>)
     add_test(NAME queue.recovery COMMAND "${Python3_EXECUTABLE}"

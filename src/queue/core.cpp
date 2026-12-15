@@ -148,4 +148,12 @@ Decision QueueCore::query(const std::string& id, std::uint64_t now) const {
            (state == State::Done ? b64_encode(task->done_result) : "-")};
 }
 
+// 复用查询的到期规则，不生成日志或推动时钟。
+std::vector<std::string> QueueCore::snapshot(std::uint64_t now) const {
+    std::vector<std::string> rows;
+    rows.reserve(tasks_.size());
+    for (const auto& entry : tasks_) rows.push_back(query(entry.first, now).response);
+    return rows;
+}
+
 } // namespace pqrt

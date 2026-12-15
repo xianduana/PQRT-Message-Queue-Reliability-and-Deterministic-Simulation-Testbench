@@ -14,6 +14,7 @@ public:
         std::string kind;
         Id attempt;
         Action action;
+        Id parent;
     };
 
     Tick now() const { return now_; }
@@ -39,6 +40,7 @@ private:
     Tick now_{0};
     Id cursor_{0};
     Id next_{1};
+    Id current_{0};
 };
 
 } // namespace pqrt::sim

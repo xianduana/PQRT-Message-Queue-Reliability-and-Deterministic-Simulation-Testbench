@@ -26,6 +26,9 @@ public:
     // 从有效日志构造新实例，恢复完成后使未完成租约失效。
     static QueueCore recover(const std::vector<std::string>& events);
 
+    // 按任务 ID 返回当前可见的查询行，供只读快照使用。
+    std::vector<std::string> snapshot(std::uint64_t now) const;
+
 private:
     enum class State { Ready, Leased, Done };
 
